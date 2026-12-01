@@ -11,6 +11,13 @@ import numpy as np
 import pandas as pd
 from mlflow.tracking import MlflowClient
 
+import sys as _sys
+from pathlib import Path as _Path
+
+if not __package__:
+    _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+    __package__ = "ev_energy"
+
 from .cleaning import load_clean_train, load_later
 from .config import file_sha256, load_params, resolve
 from .features import FEATURES, NUMERIC, build_pipeline, mae

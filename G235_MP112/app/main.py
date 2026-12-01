@@ -12,6 +12,7 @@ The client's two rules live in the pydantic schema, so a bad request gets
 from __future__ import annotations
 
 import os
+import sys
 import time
 import uuid
 from functools import lru_cache
@@ -21,7 +22,14 @@ from typing import Literal
 import joblib
 import pandas as pd
 from fastapi import FastAPI
+from fastapi.responses import FileResponse
 from pydantic import BaseModel, ConfigDict, Field
+
+# make `ev_energy` (in src/) importable even when this file is run directly
+_ROOT = Path(__file__).resolve().parents[1]
+for _p in (_ROOT / "src", _ROOT):
+    if str(_p) not in sys.path:
+        sys.path.insert(0, str(_p))
 
 from ev_energy.features import FEATURES
 from ev_energy.logging_utils import get_logger
@@ -56,6 +64,15 @@ def get_model():
     return joblib.load(MODEL_PATH)
 
 
+INDEX_HTML = Path(__file__).resolve().parent / "static" / "index.html"
+
+
+@app.get("/", include_in_schema=False)
+def root() -> FileResponse:
+    # simple form page that calls POST /predict from the browser
+    return FileResponse(INDEX_HTML, media_type="text/html")
+
+
 @app.get("/health")
 def health() -> dict:
     return {"status": "ok", "model_loaded": MODEL_PATH.exists()}
@@ -75,3 +92,9 @@ def predict(session: Session) -> Prediction:
         "latency_ms": round((time.perf_counter() - start) * 1000, 2),
     }})
     return Prediction(energy_kwh=round(value, 3), model_version=MODEL_VERSION)
+
+
+if __name__ == "__main__":
+    import uvicorn
+
+    uvicorn.run(app, host="127.0.0.1", port=int(os.getenv("PORT", "8000")))

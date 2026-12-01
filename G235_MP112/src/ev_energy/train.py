@@ -10,6 +10,16 @@ from __future__ import annotations
 
 import json
 import os
+import sys
+from pathlib import Path
+
+# Allow `python src/ev_energy/train.py` (e.g. VS Code's Run button) as well as
+# `python -m ev_energy.train`: when run as a plain file there is no parent
+# package, so put src/ on the path and declare the package for the relative
+# imports below.
+if not __package__:
+    sys.path.insert(0, str(Path(__file__).resolve().parents[1]))
+    __package__ = "ev_energy"
 
 import mlflow
 import mlflow.sklearn

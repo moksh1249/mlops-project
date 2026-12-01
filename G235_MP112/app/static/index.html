@@ -1,0 +1,182 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>EV Charging Energy Predictor</title>
+<style>
+  :root {
+    --bg: #f5f6f8; --card: #fff; --text: #1d2330; --muted: #5d6675;
+    --border: #d5d9e0; --accent: #1f6feb; --accent-hover: #1858c4;
+    --ok-bg: #eaf6ee; --ok-border: #4caf6e; --err-bg: #fdecec; --err-border: #d64545;
+  }
+  * { box-sizing: border-box; }
+  body {
+    margin: 0; background: var(--bg); color: var(--text);
+    font: 15px/1.5 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
+  }
+  main { max-width: 720px; margin: 40px auto; padding: 0 16px; }
+  h1 { font-size: 1.5rem; margin: 0 0 4px; }
+  .sub { color: var(--muted); margin: 0 0 24px; }
+  .card {
+    background: var(--card); border: 1px solid var(--border);
+    border-radius: 10px; padding: 24px;
+  }
+  form { display: grid; grid-template-columns: 1fr 1fr; gap: 16px 20px; }
+  @media (max-width: 560px) { form { grid-template-columns: 1fr; } }
+  label { display: block; font-weight: 600; margin-bottom: 4px; }
+  .hint { display: block; font-weight: 400; color: var(--muted); font-size: 0.85rem; }
+  input, select {
+    width: 100%; padding: 8px 10px; font: inherit; color: inherit;
+    border: 1px solid var(--border); border-radius: 6px; background: #fff;
+  }
+  input:focus, select:focus { outline: 2px solid var(--accent); outline-offset: 1px; }
+  input:invalid:not(:placeholder-shown) { border-color: var(--err-border); }
+  .actions { grid-column: 1 / -1; display: flex; gap: 12px; }
+  button {
+    font: inherit; font-weight: 600; padding: 10px 18px; border-radius: 6px;
+    border: 1px solid var(--accent); cursor: pointer;
+  }
+  button[type=submit] { background: var(--accent); color: #fff; }
+  button[type=submit]:hover { background: var(--accent-hover); }
+  button[type=submit]:disabled { opacity: 0.6; cursor: wait; }
+  button[type=reset] { background: #fff; color: var(--accent); }
+  #result { margin-top: 20px; padding: 16px 20px; border-radius: 8px; border: 1px solid; }
+  #result[hidden] { display: none; }
+  #result.ok { background: var(--ok-bg); border-color: var(--ok-border); }
+  #result.err { background: var(--err-bg); border-color: var(--err-border); }
+  .big { font-size: 2rem; font-weight: 700; }
+  #result ul { margin: 6px 0 0; padding-left: 20px; }
+  footer { margin-top: 16px; color: var(--muted); font-size: 0.85rem; }
+  footer a { color: var(--accent); }
+</style>
+</head>
+<body>
+<main>
+  <h1>EV Charging Energy Predictor</h1>
+  <p class="sub">Enter the details of a charging session to estimate how much energy it will deliver.</p>
+
+  <div class="card">
+    <form id="form" novalidate>
+      <div>
+        <label for="battery_start_pct">Battery at plug-in (%)<span class="hint">0 – 100</span></label>
+        <input id="battery_start_pct" name="battery_start_pct" type="number" step="any" min="0" max="100" value="35" required>
+      </div>
+      <div>
+        <label for="session_minutes">Session length (minutes)<span class="hint">above 0, at most 400</span></label>
+        <input id="session_minutes" name="session_minutes" type="number" step="any" min="0.01" max="400" value="90" required>
+      </div>
+      <div>
+        <label for="charger_kw">Charger power (kW)<span class="hint">at least 1.5</span></label>
+        <input id="charger_kw" name="charger_kw" type="number" step="any" min="1.5" value="7.2" required>
+      </div>
+      <div>
+        <label for="temp_c">Air temperature (°C)<span class="hint">-30 – 60</span></label>
+        <input id="temp_c" name="temp_c" type="number" step="any" min="-30" max="60" value="28" required>
+      </div>
+      <div>
+        <label for="vehicle_age_yr">Vehicle age (years)<span class="hint">0 – 40</span></label>
+        <input id="vehicle_age_yr" name="vehicle_age_yr" type="number" step="any" min="0" max="40" value="3" required>
+      </div>
+      <div>
+        <label for="queue_before">Vehicles waiting before it<span class="hint">whole number, 0 or more</span></label>
+        <input id="queue_before" name="queue_before" type="number" step="1" min="0" value="1" required>
+      </div>
+      <div>
+        <label for="vehicle">Vehicle type</label>
+        <select id="vehicle" name="vehicle" required>
+          <option value="car">Car</option>
+          <option value="two_wheeler">Two-wheeler</option>
+          <option value="three_wheeler">Three-wheeler</option>
+        </select>
+      </div>
+      <div>
+        <label for="station_type">Station type</label>
+        <select id="station_type" name="station_type" required>
+          <option value="Mall">Mall</option>
+          <option value="Highway">Highway</option>
+          <option value="Residential">Residential</option>
+        </select>
+      </div>
+      <div class="actions">
+        <button type="submit" id="submit">Predict energy</button>
+        <button type="reset">Reset</button>
+      </div>
+    </form>
+
+    <div id="result" hidden aria-live="polite"></div>
+  </div>
+
+  <footer>
+    API: <code>POST /predict</code> · <a href="/docs">Interactive API docs</a> · <a href="/health">Health check</a>
+  </footer>
+</main>
+
+<script>
+  const form = document.getElementById("form");
+  const result = document.getElementById("result");
+  const submit = document.getElementById("submit");
+  const NUMBER_FIELDS = ["battery_start_pct", "session_minutes", "charger_kw",
+                         "temp_c", "vehicle_age_yr", "queue_before"];
+
+  function show(kind, html) {
+    result.className = kind;
+    result.innerHTML = html;
+    result.hidden = false;
+  }
+
+  function esc(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;", "'": "&#39;" }[c]));
+  }
+
+  form.addEventListener("reset", () => { result.hidden = true; });
+
+  form.addEventListener("submit", async (e) => {
+    e.preventDefault();
+
+    // browser-side check first, so obvious mistakes never reach the server
+    if (!form.checkValidity()) {
+      const bad = [...form.elements].filter(el => el.willValidate && !el.validity.valid);
+      show("err", "<strong>Please fix these fields:</strong><ul>" +
+        bad.map(el => `<li>${esc(el.labels[0].firstChild.textContent.trim())}: ${esc(el.validationMessage)}</li>`).join("") +
+        "</ul>");
+      bad[0].focus();
+      return;
+    }
+
+    const data = Object.fromEntries(new FormData(form));
+    for (const k of NUMBER_FIELDS) data[k] = Number(data[k]);
+
+    submit.disabled = true;
+    submit.textContent = "Predicting…";
+    try {
+      const res = await fetch("/predict", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(data),
+      });
+      const body = await res.json().catch(() => ({}));
+
+      if (res.ok) {
+        show("ok",
+          `<div>Estimated energy delivered</div>
+           <div class="big">${body.energy_kwh.toFixed(2)} kWh</div>
+           <div class="hint">Model version: ${esc(body.model_version)}</div>`);
+      } else if (res.status === 422 && Array.isArray(body.detail)) {
+        // pydantic validation errors from the server
+        show("err", "<strong>The server rejected the input:</strong><ul>" +
+          body.detail.map(d => `<li>${esc(d.loc.slice(1).join("."))}: ${esc(d.msg)}</li>`).join("") +
+          "</ul>");
+      } else {
+        show("err", `<strong>Request failed (HTTP ${res.status}).</strong> ${esc(body.detail ?? "")}`);
+      }
+    } catch (err) {
+      show("err", `<strong>Could not reach the server.</strong> Is it still running? (${esc(err.message)})`);
+    } finally {
+      submit.disabled = false;
+      submit.textContent = "Predict energy";
+    }
+  });
+</script>
+</body>
+</html>

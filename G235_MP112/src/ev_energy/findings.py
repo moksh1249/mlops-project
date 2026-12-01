@@ -7,6 +7,13 @@ from __future__ import annotations
 
 import yaml
 
+import sys as _sys
+from pathlib import Path as _Path
+
+if not __package__:
+    _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+    __package__ = "ev_energy"
+
 from .config import load_params, resolve
 from .train import load_state
 

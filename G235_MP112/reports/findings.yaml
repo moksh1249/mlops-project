@@ -34,9 +34,9 @@ data_issues:
     true_levels: 3
 tracking:
   experiment_name: mp112-ev-energy
-  best_run_id: edaf1ceb898f47c3b10e3cd86eb01620
+  best_run_id: c062b417c468452aaed9727d5ab14749
   registered_model_name: mp112-ev-energy-model
-  champion_version: 2
+  champion_version: 5
 monitoring:
   psi:
     battery_start_pct: 0.027

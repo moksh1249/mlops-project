@@ -12,6 +12,13 @@ import joblib
 import mlflow.sklearn
 import pandas as pd
 
+import sys as _sys
+from pathlib import Path as _Path
+
+if not __package__:
+    _sys.path.insert(0, str(_Path(__file__).resolve().parents[1]))
+    __package__ = "ev_energy"
+
 from .config import load_params, resolve
 from .features import FEATURES
 from .train import setup_mlflow
