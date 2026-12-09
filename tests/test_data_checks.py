@@ -1,9 +1,9 @@
 import numpy as np
 import pandas as pd
 
-from ev_energy import data_checks as dc
-from ev_energy.cleaning import clean_frame
-from ev_energy.monitoring import psi
+from mlops_Project.src.ev_energy import data_checks as dc
+from mlops_Project.src.ev_energy.cleaning import clean_frame
+from mlops_Project.src.ev_energy.monitoring import psi
 
 NUMERIC = ["battery_start_pct", "session_minutes", "charger_kw", "temp_c",
            "vehicle_age_yr", "queue_before"]
