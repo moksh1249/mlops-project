@@ -7,7 +7,7 @@ import joblib
 import pytest
 from fastapi.testclient import TestClient
 
-from mlops_Project.src.ev_energy.features import FEATURES, build_pipeline
+from ev_energy.features import FEATURES, build_pipeline
 
 GOOD = {
     "battery_start_pct": 30, "session_minutes": 120, "charger_kw": 22.0,
@@ -23,7 +23,7 @@ def client(tmp_path, monkeypatch, synthetic_sessions):
     path = tmp_path / "model.joblib"
     joblib.dump(model, path)
     monkeypatch.setenv("MODEL_PATH", str(path))
-    import mlops_Project.app.main as main
+    import app.main as main
     main = importlib.reload(main)
     return TestClient(main.app)
 

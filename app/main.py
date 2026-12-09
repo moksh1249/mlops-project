@@ -31,8 +31,8 @@ for _p in (_ROOT / "src", _ROOT):
     if str(_p) not in sys.path:
         sys.path.insert(0, str(_p))
 
-from mlops_Project.src.ev_energy.features import FEATURES
-from mlops_Project.src.ev_energy.logging_utils import get_logger
+from ev_energy.features import FEATURES
+from ev_energy.logging_utils import get_logger
 
 MODEL_PATH = Path(os.getenv("MODEL_PATH", Path(__file__).resolve().parents[1] / "models" / "model.joblib"))
 MODEL_VERSION = os.getenv("MODEL_VERSION", "champion")
